@@ -20,7 +20,7 @@ const int LED_PIN = LED_BUILTIN;   // onboard LED (D13)
 // --- Settings: change these to tune the movement ---------------------------
 const int LEFT  = 30;                 // degrees; keep well away from the end stops (0/180)
 const int RIGHT = 150;                // and make sure the tail can swing freely across this range
-const unsigned long MOVE_MS  = 300;  // time for one sweep; smaller = faster = more current
+const unsigned long MOVE_MS  = 340;  // time for one sweep; smaller = faster = more current
 const unsigned long PAUSE_MS = 100;   // pause at each end (servo off)
 // ----------------------------------------------------------------------------
 
