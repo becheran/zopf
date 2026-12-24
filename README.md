@@ -4,7 +4,7 @@ Zopf Maschine Esther
 
 An Arduino Nano moves a hair tail (Zopf) back and forth with an MG90S servo, powered by 4x AAA NiMH cells.
 
-## Materials
+## Bill of materials (BOM)
 
 | Qty | Part | Notes |
 | --- | ---- | ----- |
@@ -15,7 +15,9 @@ An Arduino Nano moves a hair tail (Zopf) back and forth with an MG90S servo, pow
 | 1 | SPDT slide switch (3 pins) | On/off |
 | 1 | PTC resettable fuse, 0.5 A hold / 1 A trip | e.g. Bourns MF-R050 or Littelfuse RXEF050. Protects the batteries if the servo is blocked |
 | 1 | Electrolytic capacitor 470-1000 uF, >= 10 V | Smooths the servo's current spikes |
-| - | Wires, solder, heat shrink | |
+| 1 set | JST-SM connectors, 2.5 mm pitch | [Amazon B08GR76H3D](https://www.amazon.de/dp/B08GR76H3D) |
+| 1 m | 3-core cable, 22 AWG (3x 0.3 mm²) | [Amazon B0CWLTLHFJ](https://www.amazon.de/dp/B0CWLTLHFJ), sold as a 7.62 m roll |
+| - | Solder, heat shrink | |
 
 ## Wiring
 
