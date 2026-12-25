@@ -8,23 +8,25 @@
   <text x="215" y="80" font-weight="bold" fill="#d00">+ 5 V rail</text>
   <text x="215" y="392" font-weight="bold" fill="#111">GND rail</text>
 
-  <!-- PTC fuse: right at the battery + wire -->
-  <path d="M95 150 V90 H200" fill="none" stroke="#d00" stroke-width="4"/>
+  <!-- Slide switch, then PTC fuse -->
+  <path d="M95 210 V186 M95 142 V90 H122 M166 90 H200" fill="none" stroke="#d00" stroke-width="4"/>
+  <line x1="95" y1="186" x2="110" y2="146" stroke="#333" stroke-width="4"/>
+  <circle cx="95" cy="186" r="5" fill="#333"/><circle cx="95" cy="142" r="5" fill="#333"/>
+  <text x="120" y="164" font-size="12" font-weight="bold">slide switch</text>
+  <text x="120" y="179" font-size="11">ON / OFF</text>
   <circle cx="200" cy="90" r="5" fill="#d00"/>
-  <rect x="80" y="150" width="30" height="40" rx="6" fill="#f2b632" stroke="#7a5200" stroke-width="2"/>
-  <text x="95" y="175" text-anchor="middle" font-size="11" font-weight="bold" fill="#3a2700">PTC</text>
-  <line x1="95" y1="190" x2="95" y2="210" stroke="#d00" stroke-width="4"/>
-  <text x="74" y="162" text-anchor="end" font-size="12" font-weight="bold" fill="#7a5200">fuse</text>
-  <text x="74" y="177" text-anchor="end" font-size="11" fill="#7a5200">0.5 A hold</text>
-  <text x="74" y="191" text-anchor="end" font-size="11" fill="#7a5200">1 A trip</text>
+  <rect x="122" y="75" width="44" height="30" rx="6" fill="#f2b632" stroke="#7a5200" stroke-width="2"/>
+  <text x="144" y="95" text-anchor="middle" font-size="12" font-weight="bold" fill="#3a2700">PTC</text>
+  <text x="144" y="52" text-anchor="middle" font-size="12" font-weight="bold" fill="#7a5200">fuse</text>
+  <text x="144" y="67" text-anchor="middle" font-size="11" fill="#7a5200">0.5 A hold, 1 A trip</text>
 
   <!-- Battery pack -->
   <rect x="30" y="210" width="130" height="110" rx="8" fill="#e8e8e8" stroke="#333" stroke-width="2"/>
   <text x="104" y="230" font-weight="bold" fill="#d00">+</text>
   <text x="95" y="258" text-anchor="middle" font-weight="bold">4x AAA</text>
   <text x="95" y="278" text-anchor="middle">NiMH, ~4.8 V</text>
-  <text x="95" y="298" text-anchor="middle" font-size="12">holder with</text>
-  <text x="95" y="313" text-anchor="middle" font-size="12" font-weight="bold">OFF-ON switch</text>
+  <text x="95" y="298" text-anchor="middle" font-size="12">its own switch</text>
+  <text x="95" y="313" text-anchor="middle" font-size="12">stays ON</text>
   <path d="M160 300 H200 V370" fill="none" stroke="#111" stroke-width="4"/>
   <text x="166" y="294" font-weight="bold" fill="#111">&#8722;</text>
   <circle cx="200" cy="370" r="5" fill="#111"/>
@@ -103,6 +105,6 @@
     <text x="30" y="461">wait ~1 minute, remove what blocked the tail, switch on again.</text>
     <text x="30" y="485"><tspan font-weight="bold">Capacitor:</tspan> long leg (+) to the 5 V rail, short leg (stripe side, &#8722;) to the GND rail. It sits on the board, next to the connector.</text>
     <text x="30" y="505"><tspan font-weight="bold">Button and LEDs:</tspan> the button connects D2 to GND (no resistor needed). Each LED: pin, 1 k&#937; resistor, long leg; short leg to GND.</text>
-    <text x="30" y="525">Switch the battery holder OFF before connecting USB for upload. Never feed the 5V pin and USB together.</text>
+    <text x="30" y="525">Slide the switch to OFF before connecting USB for upload. Never feed the 5V pin and USB together.</text>
   </g>
 </svg>

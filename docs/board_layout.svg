@@ -305,9 +305,9 @@
 <text x="70" y="474"><tspan font-weight='bold'>Connect with short wires on the underside:</tspan></text>
 <text x="70" y="500">5V rail: PTC (second leg) &#8594; Nano 5V &#8594; capacitor + (long leg) &#8594; connector 5V</text>
 <text x="70" y="526">GND rail: battery &#8722; (black) &#8594; Nano GND &#8594; capacitor &#8722; (stripe) &#8594; connector GND &#8594; button &#8594; all LED &#8722; (short legs)</text>
-<text x="70" y="552">Battery + (red) &#8594; PTC (first leg)</text>
+<text x="70" y="552">Battery + (red) &#8594; slide switch (middle pin); switch (one outer pin) &#8594; PTC (first leg)</text>
 <text x="70" y="578">D6 &#8594; connector signal &#160;&#160;|&#160;&#160; D2 &#8594; button (the leg diagonally opposite its GND leg)</text>
 <text x="70" y="604">D5 &#8594; 1 k&#937; &#8594; LED 1 + &#160;&#160;|&#160;&#160; D4 &#8594; 1 k&#937; &#8594; LED 2 + &#160;&#160;|&#160;&#160; D3 &#8594; 1 k&#937; &#8594; LED 3 + &#160;&#160;(resistors lie flat on the underside)</text>
-<text x="70" y="630"><tspan font-weight='bold'>Heights:</tspan> solder the Nano directly with its pin strips (no socket). LED tips must reach 19.5 mm above the board, so leave the legs long and insulate them.</text>
+<text x="70" y="630"><tspan font-weight='bold'>Heights:</tspan> solder the Nano directly with its pin strips (no socket). The printed LED stand sets the height of the LEDs.</text>
 <text x="70" y="656"><tspan font-weight='bold'>Cut</tspan> the two upper corners (4.6 mm) for the screw posts. Capacitor: at most 8 mm wide and 16 mm tall.</text>
 </svg>

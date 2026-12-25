@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Zopf")(type "KiCad")(uri "${KIPRJMOD}/Zopf.pretty")(options "")(descr "Zopf board footprints"))
+)

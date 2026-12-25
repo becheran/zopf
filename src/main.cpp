@@ -4,7 +4,8 @@
 // ---------------------------------------------------------------------------
 // Zopf: wags a hair tail with an MG90S servo, running on 4x AAA NiMH.
 //
-// Push button: next mode (Chill -> Sport -> Freestyle). One LED per mode.
+// After switching on, the tail waits until the push button is pressed.
+// Push button: start, then next mode (Chill -> Sport -> Freestyle). One LED per mode.
 // Power on/off is the switch on the battery holder.
 //
 // The servo pulls the most current (and heats the batteries) when it
@@ -20,7 +21,7 @@ const int SERVO_PIN = 6;
 const int BUTTON_PIN = 2;             // push button to GND, uses the internal pull-up
 const int LED_PINS[] = {5, 4, 3};     // Chill, Sport, Freestyle (left to right)
 
-enum Mode { CHILL, SPORT, FREESTYLE, MODE_COUNT };
+enum Mode { WAITING = -1, CHILL, SPORT, FREESTYLE, MODE_COUNT };
 
 // --- Settings: change these to tune the movement ---------------------------
 struct Movement {
@@ -42,7 +43,7 @@ const unsigned long FRAME_MS = 20;    // servo gets a new pulse every 20 ms anyw
 const unsigned long DEBOUNCE_MS = 30;
 
 int currentPos = CENTER;
-int mode = CHILL;
+int mode = WAITING;                   // the first press goes on to Chill
 
 void showMode() {
   for (int i = 0; i < MODE_COUNT; i++) digitalWrite(LED_PINS[i], i == mode ? HIGH : LOW);
@@ -116,6 +117,18 @@ void restWithServoOff(unsigned long ms) {
   servoOn();
 }
 
+// For mounting the servo arm: hold the button while switching on. The servo
+// stays in the middle and all LEDs are on until the button is pressed again.
+void assemblyMode() {
+  for (int pin : LED_PINS) digitalWrite(pin, HIGH);
+  servoOn();
+  const int steps[] = {HIGH, LOW, HIGH};  // released, pressed, released
+  for (int level : steps) {
+    while (digitalRead(BUTTON_PIN) != level) delay(5);
+    delay(DEBOUNCE_MS);
+  }
+}
+
 void setup() {
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   for (int pin : LED_PINS) pinMode(pin, OUTPUT);
@@ -127,7 +140,10 @@ void setup() {
     delay(90);
     digitalWrite(LED_PINS[i % MODE_COUNT], LOW);
   }
-  showMode();
+  if (digitalRead(BUTTON_PIN) == LOW) assemblyMode();
+  servoOff();
+  showMode();      // waiting: all LEDs off
+  while (!checkButton()) delay(1);
 
   servoOn();       // starts in the middle
   delay(500);

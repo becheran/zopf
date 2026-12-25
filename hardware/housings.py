@@ -21,10 +21,15 @@ SERVO_L, SERVO_W = 23.0, 12.2
 SERVO_EARS = 32.5                  # length over the mounting ears
 SERVO_HOLES = 28.0                 # MEASURE: distance between the two ear holes
 SERVO_BELOW = 21.0                 # body bottom to top of the ears (up to 23.5 fits)
+# MEASURE: single plastic servo arm: hub diameter, shaft to centre of the round tip, tip diameter, thickness
+HORN_HUB, HORN_L, HORN_TIP, HORN_T = 7.0, 17.0, 3.8, 1.8
 SERVO_SHAFT = 6.0                  # shaft centre to the nearer body end
-BATTERY = (65.0, 68.0, 19.0)       # closed 4x AAA holder with its own switch on the back
+BATTERY = (65.0, 68.0, 19.0)       # closed 4x AAA holder; its own switch stays ON
+SWITCH = (10.0, 3.5, 3.5)          # slide switch: length, thickness; MEASURE: body depth without pins and lever
+SWITCH_LEVER = 4.0                 # MEASURE: how far the lever sticks out of the body
 BOARD = (65.0, 25.0, 1.6)          # perfboard with Nano, button, LEDs, fuse, capacitor
 TACT_H = 5.0                       # MEASURE: 6x6 mm push button, board to top of its stem
+LED_H, LED_RIM = 5.3, 3.8         # MEASURE: 3 mm LED from the underside of its rim to the tip; rim diameter
 NANO_LIFT = 2.5                    # MEASURE: gap between perfboard and Nano (pin header plastic)
 # JST SM plug (SMP-03V), panel cutout from the JST datasheet, 1.5-2.0 mm panel
 JST_A, JST_B, JST_HA, JST_HB, JST_KEY_W, JST_KEY_H = 8.2, 12.5, 5.15, 4.15, 4.0, 1.6
@@ -102,6 +107,14 @@ def cyl(x, y, z0, z1, d, n=40):
                    y + d / 2 * math.sin(2 * math.pi * i / n)) for i in range(n)], z0, z1)
 
 
+def cone(x, y, z0, z1, d0, d1, n=40):
+    bm = cyl(0, 0, z0, z1, d0, n)
+    for v in bm.verts:
+        if v.co.z > (z0 + z1) / 2:
+            v.co.x, v.co.y = v.co.x * d1 / d0, v.co.y * d1 / d0
+    return moved(bm, Matrix.Translation((x, y, 0)))
+
+
 def moved(bm, matrix):
     bm.transform(matrix)
     return bm
@@ -173,7 +186,7 @@ COMB_SCREWS = [(-15.5, 38.0), (15.5, 38.0)]
 S_JST_Z = WALL + 11.0
 
 # --- Layout: main box --------------------------------------------------------
-# Battery holder (y = 0..68) with its switch facing down, electronics bay behind it.
+# Battery holder (y = 0..68), electronics bay behind it. Switch, LEDs and button share one end.
 M_WALL, M_LID = 2.0, 2.4
 M_X, M_Z = BATTERY[0] + 2 * FIT, 21.0           # inside
 M_BAY = BATTERY[1] + 2 * FIT + 1.2              # start of the electronics bay
@@ -195,8 +208,18 @@ LEDS = [hole(c, 8) for c in (4.5, 8.5, 12.5)]   # Chill, Sport, Freestyle
 BUTTON = hole(20.5, 6)
 NANO_Y = hole(0, 3)[1]
 NANO_X = hole(9, 3)[0] - 22.5      # socket ends 1 mm before the wall, so the board drops straight in
-CAPACITOR, FUSE = hole(20, 1), hole(23, 3)
+CAPACITOR, FUSE = (B_X + 51.5, B_Y + 4.5), (B_X + 61.0, B_Y + 9.8)   # from hardware/pcb/zopf.kicad_pcb
+# all soldered holes of the PCB (board coordinates), for checking the space below the board
+PCB_PADS = [(7.1 + 2.54 * i, y) for i in range(15) for y in (2.34, 17.58)] + [
+    (53.25, 4.5), (49.75, 4.5), (49.0, 11.7), (51.54, 11.7), (50.5, 23.0), (53.04, 23.0),
+    (50.84, 19.83), (57.34, 19.83), (50.84, 15.33), (57.34, 15.33), (57.4, 2.0), (59.94, 2.0), (62.48, 2.0),
+    (56.6, 12.35), (56.6, 7.25), (26.52, 20.48), (18.9, 20.48), (16.12, 20.48), (8.5, 20.48), (32.2, 20.48),
+    (39.82, 20.48)] + [(c + s, 22.66) for c in (13.45, 23.61, 33.77) for s in (-1.27, 1.27)]
+LED_TIP = 0.5                      # LEDs stick out of the lid by this much
+LED_SEAT = M_RIM + M_LID + LED_TIP - LED_H     # underside of the LED rim
+STAND_TOP, SHELF_TOP = LED_SEAT + 1.0, B_TOP + 14.0
 M_JST_Y, M_JST_Z = NANO_Y - 1.0, 14.6
+M_SW_X, M_SW_Z, M_SW_SKIN = 44.4, 16.4, 1.0     # switch in the end wall, 1 mm of wall in front of it
 
 
 def servo_box(col, sc):
@@ -242,29 +265,83 @@ def comb(col, sc):
     return obj
 
 
+# --- Ponytail ring: extends the servo arm, the hair lies in an open ring -----
+R_Z = S_RIM + 7.0                  # underside, level with the underside of the servo arm
+R_IN, R_WALL, R_DEPTH = 13.0, 4.0, 8.0
+R_ARM = 38.0                       # shaft to the middle of the ring
+R_CZ = R_Z + R_IN + R_WALL         # centre height of the ring
+R_GROOVE = (30, 38)                # degrees; notch for the small hair elastic
+
+
+def horn_outline(gap):
+    """Outline of the servo arm pointing down (-y), widened by gap."""
+    hub, tip, pts = HORN_HUB / 2 + gap, HORN_TIP / 2 + gap, []
+    for i in range(33):
+        a = math.pi * i / 32
+        pts.append((hub * math.cos(a), hub * math.sin(a)))
+    for i in range(33):
+        a = math.pi * (1 + i / 32)
+        pts.append((tip * math.cos(a), -HORN_L + tip * math.sin(a)))
+    return pts
+
+
+def ring_section(inset):
+    """Open ring seen along the ponytail; 45 degree flanks below, so it prints without support."""
+    ri, ro, k = R_IN + inset, R_IN + R_WALL - inset, math.tan(math.radians(22.5))
+    pol = lambda r, deg: (r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)))
+    side = []                      # right outer side, bottom to top
+    for deg in range(0, 47, 2):
+        side.append(pol(ro - (1.6 if R_GROOVE[0] <= deg <= R_GROOVE[1] else 0), deg))
+    outer = [(ro * k, -ro), (ro, -ro * k)] + side
+    inner = [pol(ri, 46 - 272 * i / 68) for i in range(69)]
+    return outer + inner + [(-x, z) for x, z in reversed(outer)]
+
+
+def tail_ring(col, sc):
+    y = S_SHAFT_Y
+    ring = bmesh.new()
+    loops = []
+    for dy, inset in ((-R_DEPTH / 2, 1.2), (-R_DEPTH / 2 + 1.2, 0), (R_DEPTH / 2 - 1.2, 0), (R_DEPTH / 2, 1.2)):
+        loops.append([ring.verts.new((x, y - R_ARM + dy, R_CZ + z)) for x, z in ring_section(inset)])
+    ring.faces.new(loops[0])
+    ring.faces.new(reversed(loops[-1]))
+    for a, b in zip(loops, loops[1:]):
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            ring.faces.new((a[i], a[j], b[j], b[i]))
+    pocket = lambda gap, z0, z1: moved(prism(horn_outline(gap), z0, z1), Matrix.Translation((0, y, 0)))
+    adds = [cplate(-6.5, 6.5, y - 20, y + 6.5, R_Z, R_Z + 5, 4, 1),
+            rbox(-6.5, 6.5, y - R_ARM + 1, y, R_Z, R_Z + R_WALL, .5)]
+    cuts = [pocket(.2, R_Z - 1, R_Z + HORN_T + .1),                # the servo arm lies in here
+            cyl(0, y, R_Z - 1, R_Z + 6, HORN_HUB + .5, 64),        # hub, and access to its screw
+            rbox(-M2_CLEAR / 2, M2_CLEAR / 2, y - 16.5, y - 6.5, R_Z, R_Z + 6, 1.1)]  # two M2x6 into the arm
+    return build("Tail ring", ring, adds, cuts, col, sc)
+
+
 def main_box(col, sc):
     w, rim = M_WALL, M_RIM
-    # opening in the floor: reaches the holder's switch wherever it sits, saves weight
-    a, b, x1, y1 = 5.0, 14.0, M_X - 5, BATTERY[1] + 2 * FIT - 5
-    window = [(b, a), (x1, a), (x1, y1 - 9), (x1 - 9, y1), (a, y1), (a, a + 9)]
-    cuts = [box(0, M_X, 0, M_Y, w, rim + 1), prism(window, -1, w + 1)]
+    cuts = [box(0, M_X, 0, M_Y, w, rim + 1)]
     obj = build("Main box", rbox(-w, M_X + w, -w, M_Y + w, 0, rim, 3), [], cuts, col, sc)
     adds = [box(x0, x1, M_BAY - 1.2, M_BAY, w - 1, w + 9) for x0, x1 in ((12, 24), (M_X - 24, M_X - 12))]
     # rails under the board: both ends and next to the push button
     adds += [box(x0, x1, B_Y, B_Y + BOARD[1], w - 1, B_Z) for x0, x1 in ((-1, 1.5), (M_X - 1.5, M_X + 1))]
     adds += [box(46.0, 47.2, B_Y + 2, B_Y + BOARD[1] - 2, w - 1, B_Z)]
+    # ribs that locate the board: 0.15 mm play on every side
+    for x0, x1 in ((12, 24), (M_X - 24, M_X - 12)):
+        adds += [box(x0, x1, M_BAY - 0.5, B_Y - 0.15, w - 1, B_TOP), box(x0, x1, B_Y + BOARD[1] + 0.15, M_Y + 1, w - 1, B_TOP)]
+    adds += [box(x0, x1, B_Y + 5, B_Y + 15, w - 1, B_TOP) for x0, x1 in ((-1, B_X - 0.15), (B_X + BOARD[0] + 0.15, M_X + 1))]
     for x, y in M_POSTS:
         wx = -1 if x < M_X / 2 else M_X + 1
         adds += [cyl(x, y, w - 1, rim, 2 * M_POST_R), box(min(x, wx), max(x, wx), y - M_POST_R, M_Y + 1, w - 1, rim),
                  box(x - M_POST_R, x + M_POST_R, y, M_Y + 1, w - 1, rim)]
+    half, t = SWITCH[0] / 2 + 0.2, SWITCH[1] / 2 + 0.2
     for bm in adds:
         combine(obj, bm, "UNION", sc)
     cuts = [cyl(x, y, rim - 10, rim + 1, M2_PILOT, 24) for x, y in M_POSTS]
     cuts += [box(x - 6.4, x + 6.4, -1.2, 0.1, rim - 2.1, rim - 0.85) for x in M_HOOKS]
-    # USB socket of the Nano
-    z = B_TOP + NANO_LIFT + 1.6 + 1.9
-    cuts += [rbox(-6.5, 6.5, -4.2, 4.2, -w - 1, 0.5, 1.5)]
-    cuts[-1].transform(Matrix(((0, 0, 1, 0), (1, 0, 0, NANO_Y), (0, 1, 0, z), (0, 0, 0, 1))))
+    # shallow switch recess inside (nothing may stick out over the board), slot for the lever
+    cuts += [box(M_SW_X - half, M_SW_X + half, M_Y - 6, M_Y + w - M_SW_SKIN, M_SW_Z - t, M_SW_Z + t),
+             box(M_SW_X - 3.0, M_SW_X + 3.0, M_Y, M_Y + w + 1, M_SW_Z - 1.2, M_SW_Z + 1.2)]
     # connector
     cuts += [box(M_X - 0.1, M_X + w - JST_PANEL, M_JST_Y - 8.5, M_JST_Y + 8.5, M_JST_Z - 5.5, M_JST_Z + 5.5)]
     to_wall = Matrix(((0, 0, 1, M_X), (1, 0, 0, M_JST_Y), (0, 1, 0, M_JST_Z), (0, 0, 0, 1)))
@@ -280,12 +357,20 @@ def main_lid(col, sc):
     for x in M_HOOKS:  # hooks into the wall at the battery end, screws at the other end
         adds += [box(x - 6, x + 6, 0.25, 1.6, z - 1.9, z + 1), box(x - 6, x + 6, -0.9, 1.0, z - 1.9, z - 1.05)]
     adds += [box(6, M_X - 6, y, y + 1.6, z - 1.6, z + 1) for y in (14, 34, 54)]     # press on the holder
-    adds += [box(6, M_X - 6, M_Y - 1.5, M_Y - 0.3, z - 1.6, z + 1)]                 # locating lip
-    adds += [cyl(x, y, B_TOP + 0.2, z + 1, 3.2) for x, y in (hole(15.5, 8), hole(2, 8))]  # hold the board down
+    # fork that presses the slide switch against the wall
+    behind = M_Y + M_WALL - M_SW_SKIN - SWITCH[2] - 0.15
+    adds += [box(min(a, b), max(a, b), behind - 1.8, behind, M_SW_Z - 1.6, z + 1)
+             for a, b in ((M_SW_X + e * (SWITCH[0] / 2 - 1.7), M_SW_X + e * (SWITCH[0] / 2 - 0.1)) for e in (-1, 1))]
+    adds += [box(M_SW_X + 7, M_X - 6, M_Y - 1.5, M_Y - 0.3, z - 1.2, z + 1)]        # locating lip
+    # hold the board down at three corners and through the LED stand
+    adds += [cyl(6.7, LEDS[0][1], B_TOP + 0.2, z + 1, 3.2), cyl(63.6, 88.8, B_TOP + 0.2, z + 1, 3.2),
+             box(0.3, 2.3, B_Y + 0.3, B_Y + 3.6, B_TOP + 0.2, z + 1),
+             cyl((LEDS[1][0] + LEDS[2][0]) / 2, LEDS[0][1], SHELF_TOP + 0.2, z + 1, 3.2)]
     cuts = []
     for x, y in M_POSTS:
         cuts += [cyl(x, y, z - 1, top + 1, M2_CLEAR), cyl(x, y, top - 1.2, top + 1, M2_HEAD)]
     cuts += [cyl(x, y, z - 3, top + 1, 3.3) for x, y in LEDS]
+    cuts += [cone(x, y, z - 0.01, z + 1.2, 5.4, 3.3) for x, y in LEDS]              # guides the LEDs into their holes
     cuts += [cyl(*BUTTON, z - 3, top + 1, 9.2)]
     # engraved: 1, 2 and 3 slashes for the modes, speed stripes over the battery
     e = top - 0.6
@@ -294,6 +379,22 @@ def main_lid(col, sc):
     cuts += [slot(8 + 6.2 * i, 9, 58 - 7 * i, 3.0, (49 - 7 * i) * .25, e, top + 1) for i in range(6)]
     return build("Main lid", cplate(-M_WALL, M_X + M_WALL, -M_WALL, M_Y + M_WALL, z, top, 3, 1.4),
                  adds, cuts, col, sc)
+
+
+def led_stand(col, sc):
+    """Stands on the board and stays in: holds the three LEDs at the right height, their legs apart.
+
+    Printed lying on its back, so the leg slots are open towards the top."""
+    back, front, foot = B_Y + 24.8, B_Y + 20.4, B_Y + 22.0     # the foot leaves room for the resistors
+    adds, cuts = [], []
+    for x, y in LEDS:
+        adds += [box(x - 3, x + 3, foot, back, B_TOP, STAND_TOP), box(x - 3, x + 3, front, back, B_TOP + 3.4, STAND_TOP)]
+        cuts += [box(x + s - .5, x + s + .5, front - 1, y + .5, B_TOP - 1, STAND_TOP + 1) for s in (-1.27, 1.27)]
+        cuts += [box(x - 2.4, x + 2.4, front - 1, y + 1.2, B_TOP - 1, B_TOP + .8),             # solder joints
+                 cyl(x, y, LED_SEAT, STAND_TOP + 1, LED_RIM + .4, 48),
+                 box(x - LED_RIM / 2 - .2, x + LED_RIM / 2 + .2, front - 1, y, LED_SEAT, STAND_TOP + 1)]
+    adds.append(box(LEDS[1][0], LEDS[2][0], front + .4, back, SHELF_TOP - 2, SHELF_TOP))       # the lid presses here
+    return build("LED stand", box(LEDS[0][0] - 1, LEDS[2][0] + 1, B_Y + 23.4, back, B_TOP, SHELF_TOP), adds, cuts, col, sc)
 
 
 def button_cap(col, sc):
@@ -325,13 +426,24 @@ def dummies(col):
         "Perfboard": prism([(bx, by), (bx + BOARD[0], by), (bx + BOARD[0], by + 20.4), (bx + BOARD[0] - 4.6, by + 20.4),
                             (bx + BOARD[0] - 4.6, by + BOARD[1]), (bx + 4.6, by + BOARD[1]), (bx + 4.6, by + 20.4),
                             (bx, by + 20.4)], B_Z, B_TOP),
-        "Nano": box(NANO_X - 1.6, NANO_X + 45, NANO_Y - 9, NANO_Y + 9, B_TOP, B_TOP + NANO_LIFT + 5.5),
+        "USB socket": box(NANO_X - 1.6, NANO_X + 7.4, NANO_Y - 3.9, NANO_Y + 3.9, B_TOP + NANO_LIFT + 1.6, B_TOP + NANO_LIFT + 5.5),
+        "Nano": box(NANO_X, NANO_X + 45, NANO_Y - 9, NANO_Y + 9, B_TOP, B_TOP + NANO_LIFT + 5.5),
         "Capacitor": cyl(cx, cy, B_TOP, B_TOP + 12.5, 8),
-        "Fuse": cyl(fx, fy, B_TOP, B_TOP + 3.2, 8.4),
+        "Slide switch": box(M_SW_X - SWITCH[0] / 2, M_SW_X + SWITCH[0] / 2, M_Y + M_WALL - M_SW_SKIN - SWITCH[2],
+                            M_Y + M_WALL - M_SW_SKIN, M_SW_Z - SWITCH[1] / 2, M_SW_Z + SWITCH[1] / 2),
+        "Slide switch pins": box(M_SW_X - 3, M_SW_X + 3, M_Y + M_WALL - M_SW_SKIN - SWITCH[2] - 3.5,
+                                 M_Y + M_WALL - M_SW_SKIN - SWITCH[2], M_SW_Z - 0.3, M_SW_Z + 0.3),
+        "Fuse": cyl(fx, fy, B_TOP, B_TOP + 3.2, 7.4),
         "Push button": box(tx - 3, tx + 3, ty - 3, ty + 3, B_TOP, B_TOP + 3.5),
         "Push button stem": cyl(tx, ty, B_TOP + 3.5, B_TOP + TACT_H, 3.5),
-        **{f"LED {i + 1}": cyl(x, y, B_TOP + 11, M_RIM + M_LID + 0.4, 3.0) for i, (x, y) in enumerate(LEDS)},
+        **{f"LED {i + 1}": cyl(x, y, LED_SEAT + 1, LED_SEAT + LED_H, 3.0) for i, (x, y) in enumerate(LEDS)},
+        **{f"LED rim {i + 1}": cyl(x, y, LED_SEAT, LED_SEAT + 1, LED_RIM) for i, (x, y) in enumerate(LEDS)},
+        **{f"LED leg {i + 1}{s}": box(x + d - .25, x + d + .25, y - .25, y + .25, B_Z - 1.9, LED_SEAT)
+           for i, (x, y) in enumerate(LEDS) for s, d in (("+", -1.27), ("-", 1.27))},
+        **{f"Joint {i}": cyl(bx + x, by + y, B_Z - 2, B_Z, 2.0, 12) for i, (x, y) in enumerate(PCB_PADS) if i < len(PCB_PADS) - 6},
+        **{f"Resistor {i + 1}": box(bx + x, bx + x + 7.6, by + 19.2, by + 21.75, B_TOP, B_TOP + 2.7) for i, x in enumerate((8.5, 18.9, 32.2))},
         "Servo body": servo[0], "Servo ears": servo[1], "Servo shaft": servo[2],
+        "Servo horn": moved(prism(horn_outline(0), R_Z, R_Z + HORN_T), Matrix.Translation((0, S_SHAFT_Y, 0))),
         "Servo plug flange": box(-5.25, 5.25, 0, 2.5, S_JST_Z - 3.7, S_JST_Z + 3.7),
         "Main plug flange": box(M_X - 2.3, M_X + 0.1, M_JST_Y - 5.25, M_JST_Y + 5.25, M_JST_Z - 3.7, M_JST_Z + 3.7),
     }
@@ -339,6 +451,28 @@ def dummies(col):
 
 
 # --- Checks and export -----------------------------------------------------
+def insertion_check(comps, box_part):
+    """Move the soldered board into the box: connector side first and tilted, then down. Returns collisions."""
+    from mathutils.bvhtree import BVHTree
+    moving = ("Perfboard", "Nano", "USB", "Capacitor", "Fuse", "Push", "LED", "Resistor", "Joint")
+    tree = lambda o, m=Matrix(): BVHTree.FromPolygons([m @ v.co for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
+    still = {"main_box": tree(box_part), **{o.name: tree(o) for o in comps if o.name.startswith("Main plug")}}
+    corner = Vector((B_X + BOARD[0], 0, B_Z))
+    side = lambda deg: min(0, 0.4 - 5 * math.sin(math.radians(deg)))   # parts lean over the edge while tilted
+    steps = [(25, -4.6, 40 - 2 * i) for i in range(20)] + [(25, -4.6 + (side(25) + 4.6) * i / 12, .4) for i in range(13)]
+    steps += [(25 - i, side(25 - i), .4) for i in range(25)] + [(0, 0, .3), (0, 0, .05)]
+    hits = {}
+    for deg, dx, dz in steps:
+        m = Matrix.Translation(corner + Vector((dx, 0, dz))) @ Matrix.Rotation(math.radians(deg), 4, "Y") @ Matrix.Translation(-corner)
+        for o in comps + [bpy.data.objects["LED stand"]]:
+            if o.name.startswith(moving):
+                t = tree(o, m)
+                for k, other in still.items():
+                    if t.overlap(other):
+                        hits.setdefault(f"{o.name} / {k}", (deg, dx, dz))
+    return hits
+
+
 def mesh_report(obj):
     bm = bmesh.new()
     bm.from_mesh(obj.data)
@@ -376,10 +510,12 @@ def overlap(a, b, scene):
     return round(vol, 2)
 
 
-def export_stl(obj, path, flip):
+def export_stl(obj, path, flip, back=False):
     """Write a binary STL (mm) lying in its print orientation."""
     import struct
     mesh = obj.data.copy()
+    if back:  # lies on its +y side
+        mesh.transform(Matrix.Rotation(-math.pi / 2, 4, "X"))
     if flip:
         mesh.transform(Matrix.Rotation(math.pi, 4, "X"))
     low = Vector([min(v.co[i] for v in mesh.vertices) for i in range(3)])
@@ -419,28 +555,50 @@ def main():
     p = cols["Print parts"]
 
     parts = {f.__name__: f(p, sc) for f in
-             (servo_box, servo_cover, comb, main_box, main_lid, button_cap, fit_test)}
+             (servo_box, servo_cover, comb, tail_ring, main_box, main_lid, led_stand, button_cap, fit_test)}
     comps = dummies(cols["Components (reference)"])
     report = {k: mesh_report(o) for k, o in parts.items()}
 
     names = list(parts)
     clashes = {}
     everything = [(k, parts[k]) for k in names if k != "fit_test"] + [(o.name, o) for o in comps]
-    servo_side = lambda k: "ervo" in k or k == "comb"
+    bounds = {k: ([min(v.co[q] for v in o.data.vertices) for q in range(3)],
+                  [max(v.co[q] for v in o.data.vertices) for q in range(3)]) for k, o in everything}
+    servo_side = lambda k: "ervo" in k or k in ("comb", "tail_ring")
     for i, (ka, a) in enumerate(everything):
         for kb, b in everything[i + 1:]:
             if servo_side(ka) != servo_side(kb):
+                continue
+            (la, ha), (lb, hb) = bounds[ka], bounds[kb]
+            if ka == "Perfboard" and kb.startswith("LED leg") or {ka, kb} == {"Nano", "USB socket"}:
+                continue  # legs go through the holes
+            if any(la[q] >= hb[q] or lb[q] >= ha[q] for q in range(3)):
                 continue
             v = overlap(a, b, sc)
             if v > 0.01:
                 clashes[f"{ka} / {kb}"] = v
 
+    # turn the ring through the whole swing (60 degrees each way, plus reserve for the arm's teeth)
+    probe = parts["tail_ring"].copy()
+    fixed = [(k, o) for k, o in everything if servo_side(k) and k not in ("tail_ring", "Servo horn", "Servo shaft")]
+    axis = Matrix.Translation((0, S_SHAFT_Y, 0))
+    for deg in range(-75, 76, 15):
+        probe.data = parts["tail_ring"].data.copy()
+        probe.data.transform(axis @ Matrix.Rotation(math.radians(deg), 4, "Z") @ axis.inverted())
+        for k, o in fixed:
+            v = overlap(probe, o, sc)
+            if v > 0.01:
+                clashes[f"tail_ring at {deg} / {k}"] = v
+    bpy.data.objects.remove(probe)
+
+    clashes.update({"INSERT " + k: v for k, v in insertion_check(comps, parts["main_box"]).items()})
+
     os.makedirs(os.path.join(HERE, "stl"), exist_ok=True)
     for k, o in parts.items():
-        export_stl(o, os.path.join(HERE, "stl", k + ".stl"), flip=(k == "main_lid"))
+        export_stl(o, os.path.join(HERE, "stl", k + ".stl"), flip=(k == "main_lid"), back=(k == "led_stand"))
 
-    colors = {"servo_box": (.12, .35, .6, 1), "servo_cover": (.35, .65, .9, 1), "comb": (.9, .45, .2, 1),
-              "main_box": (.12, .35, .6, 1), "main_lid": (.35, .65, .9, 1), "button_cap": (.9, .45, .2, 1), "fit_test": (.5, .5, .5, 1)}
+    colors = {"servo_box": (.12, .35, .6, 1), "servo_cover": (.35, .65, .9, 1), "comb": (.9, .45, .2, 1), "tail_ring": (.9, .45, .2, 1),
+              "main_box": (.12, .35, .6, 1), "main_lid": (.35, .65, .9, 1), "button_cap": (.9, .45, .2, 1), "led_stand": (.9, .45, .2, 1), "fit_test": (.5, .5, .5, 1)}
     for k, o in parts.items():
         o.data.materials.clear()
         o.data.materials.append(material("zopf " + k, colors[k]))
@@ -448,14 +606,16 @@ def main():
         o.data.materials.append(material("zopf component", (.95, .8, .25, 1)))
     # Exploded view, servo side left, main box right
     for o in list(parts.values()) + comps:
-        o.location = (0, 0, 0) if servo_side(o.name.lower()) or "comb" in o.name.lower() else (62, -25, 0)
+        o.location = (0, 0, 0) if servo_side(o.name.lower()) or o in (parts["comb"], parts["tail_ring"]) else (62, -25, 0)
     parts["comb"].location.z = -14
     parts["servo_cover"].location.z = 30
+    parts["tail_ring"].location.z = 46
     for o in comps:
         if o.name.startswith("Servo"):
             o.location.z = 30
     parts["main_lid"].location.z = 45
     parts["button_cap"].location.z = 30
+    parts["led_stand"].location.z = 24
     parts["fit_test"].location = (0, -65, 0)
     return sc, report, clashes
 
